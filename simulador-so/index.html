@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de un Sistema Operativo</title>
+<meta name="claude:search" content="Simulador web de un sistema operativo para un curso universitario de Sistemas Operativos: planificación de procesos con FCFS, SJF, SRTF y Round Robin con diagrama de Gantt, y gestión de memoria con First Fit, Best Fit, Worst Fit y Next Fit, asignación, liberación y compactación. Se avanza instante por instante con una explicación de lo que ocurre, e incluye casos de validación. Estilo académico sobrio en blanco y azul ultramar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e8e9f2);--mut:light-dark(#5d6270,#9ba1b5);--line:light-dark(#dcdfe7,#2b2e42);--soft:light-dark(#f2f3f8,#171928);--acc:light-dark(#1d2bd8,#8e98ff);--band:light-dark(#1d2bd8,#151a5c);--ok:light-dark(#0a7a3d,#62d394);--bad:light-dark(#b3261e,#ff8f86);--so:light-dark(#c6cad8,#454a66);--part:light-dark(#d9d2c2,#5a5240)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h2{font-size:30px;margin-bottom:6px}h3{font-size:21px;margin:22px 0 10px}
+p{margin:0 0 10px}.mut{color:var(--mut)}.small{font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:28px 16px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+header h1{font-size:clamp(32px,5vw,50px);line-height:1.05}
+header p{color:#dfe3ff;margin:8px 0 18px;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
+nav a{flex:none;color:#e6e9ff;text-decoration:none;padding:12px 16px;border-radius:8px 8px 0 0;font-weight:500;font-size:15px}
+nav a:hover{background:rgba(255,255,255,.12)}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Simulador de un Sistema Operativo</h1>
+    <p>Producto II Unidad · Sistemas Operativos · UNA Puno</p>
+    <nav id="tabs">
+      <a href="#procesos">Procesos</a>
+      <a href="#planificacion">Planificación</a>
+      <a href="#memoria">Memoria</a>
+      <a href="#integrada">CPU + Memoria</a>
+      <a href="#validacion">Validación</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+main.wrap{padding-top:30px;padding-bottom:60px}
+section.tab{display:none}section.tab.on{display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mut)}
+label.f input,label.f select{min-width:90px}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+input[type=number]{width:96px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:500}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:light-dark(#fff,#0d0e18);border-color:var(--acc)}
+button.sm{min-height:34px;padding:4px 10px;font-size:14px}
+button:disabled,input:disabled{opacity:.45;cursor:default}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:13px}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:600;border-top:2px solid var(--ink)}
+td input{width:84px;min-height:38px;padding:5px 8px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.note{border-left:4px solid var(--acc);background:var(--soft);padding:10px 14px;border-radius:0 8px 8px 0;font-size:15px}
+.err{color:var(--bad);font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;color:#111;margin:2px}
+.empty{color:var(--mut);font-size:14px;font-style:italic}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+</style>
+
+<main class="wrap">
+
+<!-- ========== 1. PROCESOS ========== -->
+<section class="tab" id="t-procesos">
+  <h2>Procesos</h2>
+  <p class="mut">Datos de entrada. El tamaño solo se usa en la pestaña CPU + Memoria.</p>
+  <div class="row">
+    <button class="pri" id="pAdd">Agregar proceso</button>
+    <button id="pEx1">Ejemplo 1 (6 procesos)</button>
+    <button id="pEx2">Ejemplo 2 (4 procesos)</button>
+  </div>
+  <p class="small mut" id="pHint"></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Proceso</th><th>Llegada</th><th>Ráfaga de CPU</th><th>Tamaño (KB)</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div>
+  <p class="err" id="pErr"></p>
+</section>
+
+<!-- ========== 2. PLANIFICACIÓN ========== -->
+<section class="tab" id="t-planificacion">
+  <h2>Planificación de procesos</h2>
+  <div class="row">
+    <label class="f">Algoritmo<select id="plAlg"><option value="FCFS">FCFS</option><option value="SJF">SJF (no expropiativo)</option><option value="SRTF">SRTF (expropiativo)</option><option value="RR">Round Robin</option></select></label>
+    <label class="f">Quantum<input type="number" id="plQ" min="1" value="2"></label>
+    <button id="plCmp">Comparar los 4 algoritmos</button>
+  </div>
+  <p class="desc" id="plDesc"></p>
+  <div id="plStep"></div>
+  <h3>Resultados por proceso</h3>
+  <div class="scroll" id="plRes"></div>
+  <p class="small mut">Retorno = Finalización − Llegada · Espera = Retorno − Ráfaga · Respuesta = Primera ejecución − Llegada · Uso de CPU = tiempo ocupado / tiempo total.</p>
+  <div id="plCmpOut"></div>
+</section>
+
+<!-- ========== 3. MEMORIA ========== -->
+<section class="tab" id="t-memoria">
+  <h2>Gestión de memoria (particiones variables)</h2>
+  <div class="row">
+    <label class="f">Memoria total (KB)<input type="number" id="mTotal" min="1" value="100"></label>
+    <label class="f">Sistema operativo (KB)<input type="number" id="mSO" min="0" value="20"></label>
+    <button id="mApply">Reiniciar con esta memoria</button>
+    <label class="f">Política<select id="mPol"><option value="FF">First Fit</option><option value="BF">Best Fit</option><option value="WF">Worst Fit</option><option value="NF">Next Fit</option></select></label>
+  </div>
+  <p class="desc" id="mPolDesc"></p>
+  <div class="row">
+    <button id="mPre1">Taller 170K (Sesión 05)</button>
+    <button id="mPre2">Fragmentación 80K (Sesión 05)</button>
+  </div>
+  <div class="panel">
+    <div class="row">
+      <label class="f">Proceso<input id="mName" value="P1" style="width:90px"></label>
+      <label class="f">Tamaño (KB)<input type="number" id="mSize" min="1" value="10"></label>
+      <button class="pri" id="mAlloc">Asignar</button>
+      <label class="f">Proceso en memoria<select id="mFreeSel"></select></label>
+      <button id="mFree">Liberar</button>
+      <button id="mCompact">Compactar</button>
+    </div>
+    <p class="err" id="mErr"></p>
+  </div>
+  <div class="row">
+    <button id="mFirst">Reiniciar</button><button id="mPrev">Anterior</button><button class="pri" id="mNext">Siguiente</button><button id="mAll">Ejecutar todo</button>
+    <span class="mut" id="mPos"></span>
+  </div>
+  <div class="note" id="mNow" hidden></div>
+  <h3>Mapa de memoria</h3>
+  <div id="mMap"></div>
+  <div id="mKpi"></div>
+  <div class="grid2">
+    <div><h3>Tabla de particiones</h3><div class="scroll" id="mTable"></div></div>
+    <div><h3>Secuencia de operaciones</h3><ol id="mOps"></ol></div>
+  </div>
+  <h3>Registro</h3>
+  <ol id="mLog" class="small"></ol>
+  <div class="row"><button id="mCmp">Comparar las 4 políticas</button></div>
+  <div id="mCmpOut"></div>
+</section>
+
+<!-- ========== 4. INTEGRADA ========== -->
+<section class="tab" id="t-integrada">
+  <h2>CPU + Memoria</h2>
+  <p class="mut">Al llegar, el proceso pide memoria. Si no hay un hueco donde quepa, espera en la cola de memoria. Al terminar, libera su espacio.</p>
+  <div class="row">
+    <label class="f">Algoritmo<select id="inAlg"><option value="FCFS">FCFS</option><option value="SJF">SJF</option><option value="SRTF">SRTF</option><option value="RR" selected>Round Robin</option></select></label>
+    <label class="f">Quantum<input type="number" id="inQ" min="1" value="2"></label>
+    <label class="f">Política<select id="inPol"><option value="FF">First Fit</option><option value="BF">Best Fit</option><option value="WF">Worst Fit</option><option value="NF">Next Fit</option></select></label>
+    <label class="f">Memoria total (KB)<input type="number" id="inTotal" min="1" value="100"></label>
+    <label class="f">SO (KB)<input type="number" id="inSO" min="0" value="20"></label>
+  </div>
+  <p class="desc" id="inDesc"></p>
+  <p class="desc" id="inPolDesc"></p>
+  <div id="inStep"></div>
+  <h3>Resultados por proceso</h3>
+  <div class="scroll" id="inRes"></div>
+  <p class="small mut">La espera incluye el tiempo en la cola de memoria.</p>
+</section>
+
+<!-- ========== 6. VALIDACIÓN ========== -->
+<section class="tab" id="t-validacion">
+  <h2>Validación</h2>
+  <p class="mut">Resultados del simulador comparados con los ejercicios resueltos a mano.</p>
+  <div id="vOut"></div>
+</section>
+
+</main>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.tnow{font-family:Spectral,Georgia,serif;font-size:26px;font-weight:600;min-width:150px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
+.kpi{background:var(--soft);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-family:Spectral,Georgia,serif;font-size:28px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mut)}
+.meter{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--acc)}
+.qs{display:grid;gap:8px}.q{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.q>em{font-style:normal;font-size:13px;color:var(--mut);width:128px;flex:none}
+.cpu{display:inline-flex;align-items:center;justify-content:center;min-width:76px;min-height:40px;border:2px solid var(--ink);border-radius:8px;font-weight:700;color:#111}
+.cpu.idle{color:var(--mut);border-style:dashed;font-weight:500}
+.ev{margin:0;padding-left:18px}.ev li{margin:4px 0}
+.gt{position:relative;height:44px;background:var(--soft);border-radius:6px;overflow:hidden}
+.g{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#111;border-right:1px solid var(--bg);overflow:hidden}
+.g.idle{background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px);color:var(--mut)}
+.ticks{position:relative;height:20px;font-size:12px;color:var(--mut)}
+.ticks span{position:absolute;transform:translateX(-50%)}.ticks span:first-child{transform:none}.ticks span.last{transform:translateX(-100%)}
+.mm{position:relative;height:64px;border:1px solid var(--ink);border-radius:4px;overflow:hidden}
+.b{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#111;border-right:1px solid var(--ink);overflow:hidden;line-height:1.2;text-align:center}
+.b.hole{background:repeating-linear-gradient(45deg,var(--soft) 0 6px,transparent 6px 12px);color:var(--mut)}
+.b.new{box-shadow:inset 0 0 0 3px var(--acc)}
+#mOps li,#mLog li{margin:3px 0}
+#mOps li.done{color:var(--mut)}#mOps li.cur{font-weight:700;color:var(--acc)}
+#mLog li.cur{font-weight:600}
+.vcase{border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
+.vcase h3{margin-top:0}
+details{margin-top:8px}summary{cursor:pointer;color:var(--acc);font-weight:500}
+.desc{margin:4px 0 8px;font-size:15px;max-width:80ch}.desc b{font-weight:600}
+</style>
+
+<script>
+{
+// ===================== MOTOR DEL SIMULADOR =====================
+// Planificación (FCFS, SJF, SRTF, RR) y memoria (First/Best/Worst/Next Fit).
+
+const ALGS = { FCFS: 'FCFS', SJF: 'SJF', SRTF: 'SRTF', RR: 'Round Robin' };
+const POLS = { FF: 'First Fit', BF: 'Best Fit', WF: 'Worst Fit', NF: 'Next Fit' };
+
+// ---------- Memoria (particiones variables) ----------
+function memInit(total, so) {
+  const b = [];
+  if (so > 0) b.push({ base: 0, size: so, owner: 'SO' });
+  if (total - so > 0) b.push({ base: so, size: total - so, owner: null });
+  return b;
+}
+const memClone = b => b.map(x => ({ ...x }));
+const memHoles = b => b.filter(x => x.owner === null);
+function memStats(b, total, so) {
+  const holes = memHoles(b);
+  const free = holes.reduce((s, h) => s + h.size, 0);
+  const largest = holes.reduce((m, h) => Math.max(m, h.size), 0);
+  const used = b.filter(x => x.owner && x.owner !== 'SO').reduce((s, x) => s + x.size, 0);
+  const user = total - so;
+  return {
+    free, largest, used, user, holes: holes.length,
+    // fragmentación externa: memoria libre que no está en el hueco mayor
+    fragExt: free > 0 ? (1 - largest / free) * 100 : 0,
+    usePct: user > 0 ? used / user * 100 : 0
+  };
+}
+
+// Elige el hueco según la política. Devuelve {idx, examined, reason, ptr}
+function memChoose(b, size, pol, ptr) {
+  const holes = b.map((x, i) => ({ ...x, i })).filter(x => x.owner === null);
+  const examined = [];
+  let pick = null;
+  if (pol === 'FF') {
+    for (const h of holes) { examined.push(h); if (h.size >= size) { pick = h; break; } }
+  } else if (pol === 'BF' || pol === 'WF') {
+    for (const h of holes) {
+      examined.push(h);
+      if (h.size < size) continue;
+      if (!pick || (pol === 'BF' ? h.size < pick.size : h.size > pick.size)) pick = h;
+    }
+  } else { // NF: empieza a buscar desde la posición del último hueco asignado
+    const start = holes.findIndex(h => h.base + h.size > ptr);
+    const order = start < 0 ? holes : holes.slice(start).concat(holes.slice(0, start));
+    for (const h of order) { examined.push(h); if (h.size >= size) { pick = h; break; } }
+  }
+  return { pick, examined };
+}
+
+// Asigna memoria. Devuelve {ok, blocks, ptr, text, examined, chosen}
+function memAlloc(blocks, name, size, pol, ptr) {
+  const b = memClone(blocks);
+  const { pick, examined } = memChoose(b, size, pol, ptr || 0);
+  const list = examined.map(h => `[${h.base}K: ${h.size}K]`).join(', ');
+  if (!pick) {
+    const st = memStats(b, 0, 0);
+    const why = st.free >= size
+      ? ` Hay ${st.free}K libres en total, pero ningún hueco contiguo es suficiente (fragmentación externa).`
+      : ` Solo hay ${st.free}K libres.`;
+    return { ok: false, blocks: b, ptr, examined, chosen: null,
+      text: `${name} pide ${size}K. ${POLS[pol]} revisa ${list || 'ningún hueco'} → no hay hueco de ${size}K o más.${why}` };
+  }
+  const h = b[pick.i];
+  const rest = h.size - size;
+  const nb = { base: h.base, size, owner: name };
+  b.splice(pick.i, 1, nb, ...(rest > 0 ? [{ base: h.base + size, size: rest, owner: null }] : []));
+  let crit = '';
+  if (pol === 'FF') crit = 'primer hueco suficiente';
+  if (pol === 'BF') crit = 'hueco suficiente más pequeño';
+  if (pol === 'WF') crit = 'hueco más grande';
+  if (pol === 'NF') crit = `primer hueco suficiente desde la posición ${ptr || 0}K`;
+  return { ok: true, blocks: b, ptr: h.base + size, examined, chosen: { base: h.base, size: pick.size },
+    text: `${name} pide ${size}K. ${POLS[pol]} revisa ${list} → elige [${h.base}K: ${pick.size}K] (${crit}). ` +
+      `Ocupa ${h.base}K–${h.base + size}K` + (rest > 0 ? `; queda un hueco de ${rest}K.` : '; el hueco se usa completo.') };
+}
+
+// Libera la memoria de un proceso y fusiona huecos adyacentes
+function memFree(blocks, name) {
+  let b = memClone(blocks);
+  const i = b.findIndex(x => x.owner === name);
+  if (i < 0) return { ok: false, blocks: b, text: `${name} no está en memoria.` };
+  const blk = b[i];
+  blk.owner = null;
+  const merged = [];
+  for (const x of b) {
+    const last = merged[merged.length - 1];
+    if (last && last.owner === null && x.owner === null) last.size += x.size;
+    else merged.push({ ...x });
+  }
+  const h = merged.find(x => x.owner === null && x.base <= blk.base && blk.base < x.base + x.size);
+  const fused = h.size > blk.size ? ` Se fusiona con huecos vecinos: queda [${h.base}K: ${h.size}K].` : '';
+  return { ok: true, blocks: merged,
+    text: `${name} libera [${blk.base}K: ${blk.size}K].${fused}` };
+}
+
+// Compactación: mueve los procesos hacia abajo y junta todo el espacio libre
+function memCompact(blocks, total) {
+  const out = [];
+  let pos = 0;
+  const moves = [];
+  for (const x of blocks) {
+    if (x.owner === null) continue;
+    if (x.base !== pos) moves.push(`${x.owner} ${x.base}K→${pos}K`);
+    out.push({ base: pos, size: x.size, owner: x.owner });
+    pos += x.size;
+  }
+  if (total - pos > 0) out.push({ base: pos, size: total - pos, owner: null });
+  return { blocks: out, text: moves.length
+    ? `Compactación: se reubican ${moves.join(', ')}. Queda un solo hueco de ${total - pos}K.`
+    : 'Compactación: la memoria ya estaba compacta.' };
+}
+
+// Ejecuta una secuencia de operaciones de memoria desde un estado inicial
+function memRun(initial, ops, pol, total, upto) {
+  let blocks = memClone(initial), ptr = 0;
+  const log = [];
+  const n = upto === undefined ? ops.length : upto;
+  let alloc = 0, rejected = 0;
+  for (let k = 0; k < n; k++) {
+    const op = ops[k];
+    let r;
+    if (op.t === 'A') {
+      if (blocks.some(x => x.owner === op.n)) { log.push({ ok: false, text: `${op.n} ya está en memoria.` }); continue; }
+      r = memAlloc(blocks, op.n, op.s, pol, ptr);
+      if (r.ok) { ptr = r.ptr; alloc++; } else rejected++;
+    } else if (op.t === 'L') r = memFree(blocks, op.n);
+    else r = memCompact(blocks, total);
+    blocks = r.blocks;
+    log.push({ ok: r.ok !== false, text: r.text, chosen: r.chosen });
+  }
+  return { blocks, ptr, log, alloc, rejected };
+}
+
+// ---------- Planificación + memoria integradas ----------
+// procs: [{id, arr, burst, size}]; opt: {alg, q, mem: null | {total, so, pol}}
+function simulate(procs, opt) {
+  const alg = opt.alg, q = Math.max(1, opt.q || 1), mem = opt.mem;
+  const P = procs.map((p, i) => ({ ...p, idx: i, rem: p.burst, first: null, fin: null, load: null, rejected: false }));
+  const byId = Object.fromEntries(P.map(p => [p.id, p]));
+  let blocks = mem ? memInit(mem.total, mem.so) : null, ptr = mem ? mem.so : 0;
+  const ready = [], memQ = [], timeline = [], snaps = [];
+  let cur = null, qUsed = 0, t = 0, busy = 0, toFree = [];
+  const done = () => P.every(p => p.fin !== null || p.rejected);
+  const lbl = p => `${p.id}(${p.rem})`;
+
+  while (!done() && t < 5000) {
+    const ev = [];
+    let memChanged = false;
+    // a) liberar memoria de procesos que terminaron en t
+    for (const p of toFree) {
+      if (mem) { const r = memFree(blocks, p.id); blocks = r.blocks; ev.push(`t=${t}: ${p.id} termina. ${r.text}`); memChanged = true; }
+      else ev.push(`t=${t}: ${p.id} termina.`);
+    }
+    toFree = [];
+    // b) llegadas
+    const arrived = P.filter(p => p.arr === t);
+    for (const p of arrived) {
+      if (mem && p.size > mem.total - mem.so) {
+        p.rejected = true;
+        ev.push(`t=${t}: llega ${p.id} (${p.size}K), pero es más grande que toda la memoria de usuario (${mem.total - mem.so}K): se rechaza.`);
+      } else if (mem) { memQ.push(p); ev.push(`t=${t}: llega ${p.id} (ráfaga ${p.burst}, ${p.size}K) a la cola de memoria.`); }
+      else { ready.push(p); p.load = t; ev.push(`t=${t}: llega ${p.id} (ráfaga ${p.burst}) a la cola de listos.`); }
+    }
+    // c) cargar en memoria en orden de llegada
+    if (mem) {
+      for (const p of [...memQ]) {
+        const r = memAlloc(blocks, p.id, p.size, mem.pol, ptr);
+        if (r.ok) {
+          blocks = r.blocks; ptr = r.ptr; p.load = t;
+          memQ.splice(memQ.indexOf(p), 1); ready.push(p);
+          ev.push(`t=${t}: ${r.text} ${p.id} pasa a la cola de listos.`);
+        } else if (memChanged || arrived.includes(p)) {
+          ev.push(`t=${t}: ${r.text} ${p.id} espera en la cola de memoria.`);
+        }
+      }
+    }
+    // d) expropiación
+    if (cur && alg === 'RR' && qUsed >= q) {
+      ready.push(cur);
+      ev.push(`t=${t}: ${cur.id} agota su quantum (${q}); vuelve al final de la cola (le quedan ${cur.rem}).`);
+      cur = null;
+    }
+    if (cur && alg === 'SRTF') {
+      const best = ready.reduce((m, p) => (!m || p.rem < m.rem || (p.rem === m.rem && (p.arr < m.arr || (p.arr === m.arr && p.idx < m.idx))) ? p : m), null);
+      if (best && best.rem < cur.rem) {
+        ev.push(`t=${t}: ${best.id} (le quedan ${best.rem}) tiene menos tiempo restante que ${cur.id} (le quedan ${cur.rem}): se expropia a ${cur.id}.`);
+        ready.push(cur); cur = null;
+      }
+    }
+    // e) seleccionar
+    if (!cur && ready.length) {
+      let pick, why;
+      const snapshot = ready.map(lbl).join(', ');
+      if (alg === 'FCFS' || alg === 'RR') { pick = ready[0]; why = 'primero de la cola'; }
+      else {
+        const key = p => alg === 'SJF' ? p.burst : p.rem;
+        pick = ready.reduce((m, p) => (!m || key(p) < key(m) || (key(p) === key(m) && (p.arr < m.arr || (p.arr === m.arr && p.idx < m.idx))) ? p : m), null);
+        why = alg === 'SJF' ? 'menor ráfaga' : 'menor tiempo restante';
+      }
+      ready.splice(ready.indexOf(pick), 1);
+      cur = pick; qUsed = 0;
+      if (pick.first === null) pick.first = t;
+      ev.push(`t=${t}: Cola de listos: ${snapshot} → la CPU se asigna a ${pick.id} (${why}).`);
+    }
+    // f) ejecutar una unidad de tiempo
+    const running = cur;
+    if (cur) {
+      if (!ev.length) ev.push(`t=${t}: ${cur.id} sigue en la CPU (le quedan ${cur.rem}).`);
+      cur.rem--; qUsed++; busy++;
+      timeline.push(cur.id);
+      if (cur.rem === 0) { cur.fin = t + 1; toFree.push(cur); cur = null; }
+    } else {
+      timeline.push(null);
+      ev.push(`t=${t}: no hay procesos listos; la CPU está ociosa.`);
+    }
+    snaps.push({
+      t, run: running ? running.id : null, ready: ready.map(p => p.id), memQ: memQ.map(p => p.id),
+      fin: P.filter(p => p.fin !== null && p.fin <= t).map(p => p.id),
+      blocks: blocks ? memClone(blocks) : null, ev, busy, rem: Object.fromEntries(P.map(p => [p.id, p.rem]))
+    });
+    t++;
+  }
+  // estado final
+  const ev = [];
+  for (const p of toFree) {
+    if (mem) { const r = memFree(blocks, p.id); blocks = r.blocks; ev.push(`t=${t}: ${p.id} termina. ${r.text}`); }
+    else ev.push(`t=${t}: ${p.id} termina.`);
+  }
+  ev.push(`t=${t}: fin de la simulación.`);
+  snaps.push({ t, run: null, ready: [], memQ: [], fin: P.filter(p => p.fin !== null).map(p => p.id),
+    blocks: blocks ? memClone(blocks) : null, ev, busy, rem: Object.fromEntries(P.map(p => [p.id, p.rem])), end: true });
+
+  const res = P.filter(p => !p.rejected).map(p => ({
+    id: p.id, arr: p.arr, burst: p.burst, size: p.size, load: p.load, first: p.first, fin: p.fin,
+    tr: p.fin - p.arr, te: p.fin - p.arr - p.burst, tresp: p.first - p.arr, tmem: p.load - p.arr
+  }));
+  const avg = k => res.length ? res.reduce((s, r) => s + r[k], 0) / res.length : 0;
+  return {
+    timeline, snaps, res, rejected: P.filter(p => p.rejected).map(p => p.id), total: t, busy,
+    avg: { tr: avg('tr'), te: avg('te'), tresp: avg('tresp'), tmem: avg('tmem') },
+    cpu: t ? busy / t * 100 : 0
+  };
+}
+
+// Segmentos del diagrama de Gantt a partir de la línea de tiempo
+function gantt(timeline, upto) {
+  const n = upto === undefined ? timeline.length : upto;
+  const seg = [];
+  for (let i = 0; i < n; i++) {
+    const last = seg[seg.length - 1];
+    if (last && last.id === timeline[i]) last.end = i + 1;
+    else seg.push({ id: timeline[i], start: i, end: i + 1 });
+  }
+  return seg;
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { memInit, memAlloc, memFree, memCompact, memRun, memStats, simulate, gantt };
+
+
+// ===================== INTERFAZ =====================
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = x => Number.isInteger(x) ? String(x) : x.toFixed(2);
+const PAL = ['#8fb0ff', '#ffb48c', '#94d6a4', '#f4a7c9', '#c7b4ff', '#ffd98c', '#8ad7e0', '#e2b38f', '#b8db8e', '#ff9e9e', '#a9c2d6', '#dcc3f2'];
+function col(id) {
+  if (id === 'SO') return 'var(--so)';
+  if (/^Part/.test(id)) return 'var(--part)';
+  const m = /(\d+)$/.exec(id);
+  let i;
+  if (m) i = +m[1] - 1; else { i = 0; for (const c of String(id)) i = (i * 31 + c.charCodeAt(0)) >>> 0; }
+  return PAL[((i % 12) + 12) % 12];
+}
+const chip = id => `<span class="chip" style="background:${col(id)}">${esc(id)}</span>`;
+
+// ---------- Datos de ejemplo ----------
+const EX_INT = [
+  { id: 'P1', arr: 0, burst: 5, size: 30 }, { id: 'P2', arr: 1, burst: 3, size: 25 }, { id: 'P3', arr: 2, burst: 6, size: 20 },
+  { id: 'P4', arr: 3, burst: 4, size: 35 }, { id: 'P5', arr: 4, burst: 2, size: 15 }, { id: 'P6', arr: 6, burst: 3, size: 10 }];
+const EX_VAL = [
+  { id: 'P1', arr: 0, burst: 8, size: 10 }, { id: 'P2', arr: 1, burst: 4, size: 10 },
+  { id: 'P3', arr: 2, burst: 9, size: 10 }, { id: 'P4', arr: 3, burst: 5, size: 10 }];
+const TALLER = [
+  { base: 0, size: 40, owner: 'Part.0' }, { base: 40, size: 16, owner: null }, { base: 56, size: 30, owner: 'Part.1' },
+  { base: 86, size: 14, owner: null }, { base: 100, size: 12, owner: 'Part.2' }, { base: 112, size: 5, owner: null },
+  { base: 117, size: 30, owner: 'Part.3' }, { base: 147, size: 23, owner: null }];
+const TALLER_OPS = [{ t: 'A', n: 'P1', s: 13 }, { t: 'A', n: 'P2', s: 5 }];
+const FRAG_OPS = [{ t: 'A', n: 'P1', s: 10 }, { t: 'A', n: 'P2', s: 30 }, { t: 'A', n: 'P3', s: 20 }, { t: 'L', n: 'P2' }, { t: 'A', n: 'P4', s: 40 }, { t: 'C' }, { t: 'A', n: 'P4', s: 40 }];
+
+let S = {
+  procs: EX_INT.map(p => ({ ...p })),
+  plan: { alg: 'FCFS', q: 2 },
+  integ: { alg: 'RR', q: 2, pol: 'FF', total: 100, so: 20 },
+  mem: { total: 100, so: 20, pol: 'FF', initial: memInit(100, 20), ops: [{ t: 'A', n: 'P1', s: 30 }, { t: 'A', n: 'P2', s: 25 }, { t: 'A', n: 'P3', s: 20 }, { t: 'L', n: 'P2' }, { t: 'A', n: 'P4', s: 35 }, { t: 'A', n: 'P5', s: 15 }], pos: 0, preset: '' }
+};
+
+// ---------- Descripción de cada algoritmo y política ----------
+const DESC_ALG = {
+  FCFS: '<b>FCFS (First Come, First Served):</b> atiende a los procesos en el orden en que llegan. No es expropiativo: el proceso usa la CPU hasta terminar. Es simple, pero un proceso largo hace esperar a todos.',
+  SJF: '<b>SJF (Shortest Job First):</b> elige, entre los que esperan, el de ráfaga más corta. No es expropiativo: una vez que empieza, termina. Baja la espera promedio, pero los procesos largos pueden esperar mucho.',
+  SRTF: '<b>SRTF (Shortest Remaining Time First):</b> versión expropiativa de SJF. Siempre ejecuta al que le falta menos tiempo; si llega uno con menos tiempo restante, le quita la CPU al actual. Da la menor espera promedio.',
+  RR: '<b>Round Robin:</b> reparte la CPU por turnos. Cada proceso la usa como máximo un quantum; si no termina, vuelve al final de la cola de listos. Es expropiativo y da buena respuesta.'
+};
+const DESC_POL = {
+  FF: '<b>First Fit (primer ajuste):</b> recorre la memoria desde el inicio y usa el primer hueco donde cabe el proceso. Es el más simple y rápido.',
+  BF: '<b>Best Fit (mejor ajuste):</b> revisa todos los huecos y usa el más pequeño donde cabe el proceso, para que el sobrante sea lo menor posible.',
+  WF: '<b>Worst Fit (peor ajuste):</b> usa el hueco más grande, para que el sobrante quede grande y todavía pueda servir a otro proceso.',
+  NF: '<b>Next Fit (siguiente ajuste):</b> como First Fit, pero empieza a buscar desde donde quedó la última asignación, no desde el inicio.'
+};
+function descs() {
+  $('plDesc').innerHTML = DESC_ALG[S.plan.alg];
+  $('inDesc').innerHTML = DESC_ALG[S.integ.alg];
+  $('inPolDesc').innerHTML = DESC_POL[S.integ.pol];
+  $('mPolDesc').innerHTML = DESC_POL[S.mem.pol];
+}
+
+// ---------- Tablas y gráficos reutilizables ----------
+function ganttHTML(timeline, upto, total) {
+  const T = Math.max(total, 1), seg = gantt(timeline, upto);
+  const bars = seg.map(s => {
+    const w = (s.end - s.start) / T * 100;
+    const lab = w > 3 ? (s.id ? esc(s.id) : '–') : '';
+    return `<div class="g ${s.id ? '' : 'idle'}" style="left:${s.start / T * 100}%;width:${w}%;${s.id ? 'background:' + col(s.id) : ''}" title="${s.id ? esc(s.id) : 'CPU ociosa'}: ${s.start}–${s.end}">${lab}</div>`;
+  }).join('');
+  const pts = [0, ...seg.map(s => s.end)];
+  let last = -1e9;
+  const ticks = pts.filter(p => { if (p === T || (p - last) / T >= 0.035) { last = p; return true; } return false; })
+    .map(p => `<span class="${p === T && p !== 0 ? 'last' : ''}" style="left:${p / T * 100}%">${p}</span>`).join('');
+  return `<div class="gt">${bars}</div><div class="ticks">${ticks}</div>`;
+}
+function mmapHTML(blocks, total, mark) {
+  const T = Math.max(total, 1);
+  const bars = blocks.map(b => {
+    const w = b.size / T * 100;
+    const name = b.owner === null ? 'Libre' : b.owner;
+    const lab = w >= 7 ? `${esc(name)}<span>${b.size}K</span>` : (w >= 3 ? `${b.size}` : '');
+    const st = b.owner === null ? '' : `background:${col(b.owner)}`;
+    return `<div class="b ${b.owner === null ? 'hole' : ''} ${mark && b.owner === mark ? 'new' : ''}" style="left:${b.base / T * 100}%;width:${w}%;${st}" title="${esc(name)}: ${b.base}K–${b.base + b.size}K (${b.size}K)">${lab}</div>`;
+  }).join('');
+  const pts = [...blocks.map(b => b.base), T];
+  let last = -1e9;
+  const ticks = pts.filter(p => { if (p === T || (p - last) / T >= 0.045) { last = p; return true; } return false; })
+    .map(p => `<span class="${p === T ? 'last' : ''}" style="left:${p / T * 100}%">${p}K</span>`).join('');
+  return `<div class="mm">${bars}</div><div class="ticks">${ticks}</div>`;
+}
+function blockTable(blocks) {
+  return `<table class="stack"><thead><tr><th>Partición</th><th>Base</th><th>Tamaño</th><th>Fin</th><th>Estado</th></tr></thead><tbody>` +
+    blocks.map((b, i) => `<tr><td>${b.owner === null ? 'Hueco' : chip(b.owner)}</td><td>${b.base}K</td><td>${b.size}K</td><td>${b.base + b.size}K</td><td>${b.owner === null ? 'Libre' : b.owner === 'SO' ? 'Sistema operativo' : 'Asignado'}</td></tr>`).join('') +
+    `</tbody></table>`;
+}
+function memKpis(blocks, total, so) {
+  const s = memStats(blocks, total, so);
+  return `<div class="kpis">
+    <div class="kpi"><b>${s.used}K</b><span>ocupado de ${s.user}K (${fmt(s.usePct)}%)</span><div class="meter"><i style="width:${s.usePct}%"></i></div></div>
+    <div class="kpi"><b>${s.free}K</b><span>libre en total</span></div>
+    <div class="kpi"><b>${s.largest}K</b><span>hueco libre más grande</span></div>
+    <div class="kpi"><b>${s.holes}</b><span>huecos libres</span></div></div>`;
+}
+function resTable(r, withMem) {
+  if (!r.res.length) return '<p class="empty">Sin procesos.</p>';
+  const h = ['Proceso', 'Llegada', 'Ráfaga', ...(withMem ? ['Tamaño', 'Carga en memoria', 'Espera por memoria'] : []), 'Primera CPU', 'Finalización', 'Retorno', 'Espera', 'Respuesta'];
+  const rows = r.res.map(x => [chip(x.id), x.arr, x.burst, ...(withMem ? [x.size + 'K', x.load, x.tmem] : []), x.first, x.fin, x.tr, x.te, x.tresp]);
+  const foot = ['Promedio', '', '', ...(withMem ? ['', '', fmt(r.avg.tmem)] : []), '', '', fmt(r.avg.tr), fmt(r.avg.te), fmt(r.avg.tresp)];
+  return `<table class="stack"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(rw => `<tr>${rw.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>` +
+    `<tfoot><tr>${foot.map(c => `<td>${c}</td>`).join('')}</tr></tfoot></table>` +
+    `<p class="small"><b>Uso de CPU:</b> ${r.busy} de ${r.total} unidades = ${fmt(r.cpu)}% · <b>Tiempo total:</b> ${r.total}` +
+    (r.rejected.length ? ` · <span class="err">Rechazados (no caben en la memoria de usuario): ${r.rejected.map(esc).join(', ')}</span>` : '') + `</p>`;
+}
+// ---------- Reproductor paso a paso ----------
+function Stepper(el, withMem) {
+  const st = { r: null, k: 0, timer: null };
+  el.innerHTML = `<div class="panel">
+    <div class="ctl">
+      <span class="tnow"></span>
+      <button data-a="first">Reiniciar</button><button data-a="prev">Anterior</button>
+      <button data-a="next" class="pri">Siguiente</button><button data-a="play">Reproducir</button><button data-a="last">Ir al final</button>
+    </div>
+    <div class="kpis"></div>
+    <div class="grid2"><div><h3 style="margin-top:0">Estado</h3><div class="qs"></div></div><div><h3 style="margin-top:0">Explicación</h3><ol class="ev"></ol></div></div>
+    <h3>Diagrama de Gantt</h3><div class="gwrap"></div>
+    ${withMem ? '<h3>Mapa de memoria</h3><div class="mwrap"></div>' : ''}
+  </div>`;
+  const q = s => el.querySelector(s);
+  function stop() { clearInterval(st.timer); st.timer = null; q('[data-a=play]').textContent = 'Reproducir'; }
+  function go(k) { if (!st.r) return; st.k = Math.max(0, Math.min(st.r.snaps.length - 1, k)); draw(); }
+  el.addEventListener('click', e => {
+    const a = e.target.closest('button')?.dataset.a;
+    if (!a || !st.r) return;
+    if (a === 'first') { stop(); go(0); }
+    if (a === 'prev') { stop(); go(st.k - 1); }
+    if (a === 'next') { stop(); go(st.k + 1); }
+    if (a === 'last') { stop(); go(st.r.snaps.length - 1); }
+    if (a === 'play') {
+      if (st.timer) return stop();
+      if (st.k >= st.r.snaps.length - 1) go(0);
+      q('[data-a=play]').textContent = 'Pausa';
+      st.timer = setInterval(() => { if (st.k >= st.r.snaps.length - 1) stop(); else go(st.k + 1); }, 900);
+    }
+  });
+  function draw() {
+    const r = st.r, s = r.snaps[st.k], n = r.res.length + r.rejected.length;
+    q('.tnow').textContent = s.end ? `t = ${s.t} (fin)` : `t = ${s.t}`;
+    q('[data-a=prev]').disabled = st.k === 0; q('[data-a=next]').disabled = st.k === r.snaps.length - 1;
+    const el2 = s.end ? s.t : s.t + 1, cpu = el2 ? s.busy / el2 * 100 : 0;
+    let k = `<div class="kpi"><b>${s.run ? esc(s.run) : 'Ociosa'}</b><span>proceso en la CPU</span></div>
+      <div class="kpi"><b>${fmt(cpu)}%</b><span>uso de CPU</span><div class="meter"><i style="width:${cpu}%"></i></div></div>
+      <div class="kpi"><b>${s.fin.length} / ${n}</b><span>procesos terminados</span><div class="meter"><i style="width:${n ? s.fin.length / n * 100 : 0}%"></i></div></div>`;
+    if (withMem) {
+      const ms = memStats(s.blocks, r.mem.total, r.mem.so);
+      k += `<div class="kpi"><b>${fmt(ms.usePct)}%</b><span>memoria ocupada (${ms.used}K de ${ms.user}K)</span><div class="meter"><i style="width:${ms.usePct}%"></i></div></div>
+`;
+    }
+    q('.kpis').innerHTML = k;
+    const list = a => a.length ? a.map(chip).join('') : '<span class="empty">vacía</span>';
+    q('.qs').innerHTML = (withMem ? `<div class="q"><em>Cola de memoria</em>${list(s.memQ)}</div>` : '') +
+      `<div class="q"><em>Cola de listos</em>${list(s.ready)}</div>
+       <div class="q"><em>CPU</em>${s.run ? `<span class="cpu" style="background:${col(s.run)}">${esc(s.run)}</span>` : '<span class="cpu idle">ociosa</span>'}</div>
+       <div class="q"><em>Terminados</em>${list(s.fin)}</div>
+       <div class="q"><em>Tiempo restante</em>${r.res.map(x => `<span class="small">${esc(x.id)}: ${s.rem[x.id]}</span>`).join(' · ')}</div>`;
+    q('.ev').innerHTML = s.ev.map(e => `<li>${esc(e)}</li>`).join('');
+    q('.gwrap').innerHTML = ganttHTML(r.timeline, s.end ? r.timeline.length : s.t + 1, r.total);
+    if (withMem) q('.mwrap').innerHTML = mmapHTML(s.blocks, r.mem.total) + blockTable(s.blocks);
+  }
+  return {
+    set(r, keep) { const k = keep ? st.k : 0; stop(); st.r = r; if (!r) { el.querySelector('.panel').style.display = 'none'; return; } el.querySelector('.panel').style.display = ''; go(Math.min(k, r.snaps.length - 1)); },
+    go
+  };
+}
+
+// ---------- 1. Procesos ----------
+function procErrors() {
+  const ids = new Set();
+  for (const p of S.procs) {
+    if (!p.id.trim()) return 'Hay un proceso sin nombre.';
+    if (ids.has(p.id)) return `El nombre ${p.id} está repetido.`;
+    ids.add(p.id);
+    if (!(Number.isInteger(p.arr) && p.arr >= 0)) return `${p.id}: la llegada debe ser un entero ≥ 0.`;
+    if (!(Number.isInteger(p.burst) && p.burst >= 1)) return `${p.id}: la ráfaga debe ser un entero ≥ 1.`;
+    if (!(Number.isInteger(p.size) && p.size >= 1)) return `${p.id}: el tamaño debe ser un entero ≥ 1.`;
+  }
+  return '';
+}
+function renderProcs() {
+  $('pBody').innerHTML = S.procs.map((p, i) => `<tr>
+    <td><input data-i="${i}" data-k="id" value="${esc(p.id)}" aria-label="Nombre" style="width:80px"></td>
+    <td><input type="number" min="0" data-i="${i}" data-k="arr" value="${p.arr}" aria-label="Llegada"></td>
+    <td><input type="number" min="1" data-i="${i}" data-k="burst" value="${p.burst}" aria-label="Ráfaga"></td>
+    <td><input type="number" min="1" data-i="${i}" data-k="size" value="${p.size}" aria-label="Tamaño"></td>
+    <td><button class="sm" data-del="${i}" aria-label="Eliminar ${esc(p.id)}">Eliminar</button></td></tr>`).join('') ||
+    '<tr><td colspan="5" class="empty">No hay procesos. Agrega uno o carga un ejemplo.</td></tr>';
+  $('pHint').textContent = `${S.procs.length} procesos.`;
+  procsChanged();
+}
+function procsChanged() {
+  const e = procErrors();
+  $('pErr').textContent = e;
+  runPlan(); runInteg();
+}
+$('pBody').addEventListener('input', e => {
+  const t = e.target, i = +t.dataset.i, k = t.dataset.k;
+  if (!k) return;
+  S.procs[i][k] = k === 'id' ? t.value.trim() : (t.value === '' ? NaN : Number(t.value));
+  procsChanged();
+});
+$('pBody').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) { S.procs.splice(+d.dataset.del, 1); renderProcs(); }
+});
+function nextId() { let n = 1; while (S.procs.some(p => p.id === 'P' + n)) n++; return 'P' + n; }
+$('pAdd').onclick = () => { const last = S.procs[S.procs.length - 1]; S.procs.push({ id: nextId(), arr: last ? last.arr + 1 : 0, burst: 3, size: 10 }); renderProcs(); };
+function loadProcs(list, cfg) {
+  S.procs = list.map(p => ({ ...p }));
+  if (cfg) Object.assign(S.integ, cfg);
+  syncInteg(); renderProcs();
+}
+$('pEx1').onclick = () => loadProcs(EX_INT, { total: 100, so: 20 });
+$('pEx2').onclick = () => { S.plan.q = 4; $('plQ').value = 4; loadProcs(EX_VAL); };
+
+// ---------- 2. Planificación ----------
+const plStep = Stepper($('plStep'), false);
+let plR = null;
+function runPlan(keep) {
+  if (procErrors() || !S.procs.length) { plStep.set(null); $('plRes').innerHTML = `<p class="empty">${esc(procErrors() || 'No hay procesos.')}</p>`; return; }
+  plR = simulate(S.procs, { alg: S.plan.alg, q: S.plan.q, mem: null });
+  plStep.set(plR, keep);
+  $('plRes').innerHTML = resTable(plR, false);
+  $('plCmpOut').innerHTML = '';
+}
+$('plAlg').onchange = e => { S.plan.alg = e.target.value; $('plQ').disabled = S.plan.alg !== 'RR'; descs(); runPlan(); };
+$('plQ').oninput = e => { const v = parseInt(e.target.value); if (v >= 1) { S.plan.q = v; runPlan(); } };
+$('plCmp').onclick = () => {
+  if (procErrors() || !S.procs.length) return;
+  const items = Object.keys(ALGS).map(a => { const r = simulate(S.procs, { alg: a, q: S.plan.q, mem: null }); return { name: a === 'RR' ? `RR (q=${S.plan.q})` : a, ...r.avg, cpu: r.cpu, total: r.total }; });
+  $('plCmpOut').innerHTML = `<h3>Comparación de algoritmos</h3>
+    <div class="scroll" id="plCmpT"><table class="stack"><thead><tr><th>Algoritmo</th><th>Espera prom.</th><th>Retorno prom.</th><th>Respuesta prom.</th><th>Uso de CPU</th><th>Tiempo total</th></tr></thead><tbody>
+    ${items.map(i => `<tr><td>${esc(i.name)}</td><td>${fmt(i.te)}</td><td>${fmt(i.tr)}</td><td>${fmt(i.tresp)}</td><td>${fmt(i.cpu)}%</td><td>${i.total}</td></tr>`).join('')}</tbody></table></div>
+`;
+};
+
+// ---------- 3. Memoria ----------
+let mR = null;
+function renderMem() {
+  const M = S.mem;
+  $('mTotal').value = M.total; $('mSO').value = M.so; $('mPol').value = M.pol;
+  mR = memRun(M.initial, M.ops, M.pol, M.total, M.pos);
+  const lastOp = M.ops[M.pos - 1];
+  $('mPos').textContent = `Operación ${M.pos} de ${M.ops.length}`;
+  $('mFirst').disabled = $('mPrev').disabled = M.pos === 0;
+  $('mNext').disabled = $('mAll').disabled = M.pos >= M.ops.length;
+  const lastLog = mR.log[mR.log.length - 1];
+  $('mNow').hidden = !lastLog;
+  $('mNow').innerHTML = lastLog ? `<b>${esc(opText(lastOp))}:</b> ${esc(lastLog.text)}` : '';
+  $('mMap').innerHTML = mmapHTML(mR.blocks, M.total, lastOp && lastOp.t === 'A' && lastLog.ok ? lastOp.n : null);
+  $('mKpi').innerHTML = memKpis(mR.blocks, M.total, M.so);
+  $('mTable').innerHTML = blockTable(mR.blocks);
+  $('mOps').innerHTML = M.ops.map((o, i) => `<li class="${i < M.pos - 1 ? 'done' : i === M.pos - 1 ? 'cur' : ''}">${esc(opText(o))}${i < M.pos ? '' : ' <span class="small mut">(pendiente)</span>'}</li>`).join('') || '<li class="empty">Sin operaciones.</li>';
+  $('mLog').innerHTML = mR.log.map((l, i) => `<li class="${i === mR.log.length - 1 ? 'cur' : ''}"><span class="${l.ok ? 'ok' : 'bad'}">${l.ok ? '✓' : '✗'}</span> ${esc(l.text)}</li>`).join('') || '<li class="empty">Aún no se ha ejecutado ninguna operación.</li>';
+  const owners = mR.blocks.filter(b => b.owner && b.owner !== 'SO');
+  $('mFreeSel').innerHTML = owners.map(b => `<option>${esc(b.owner)}</option>`).join('') || '<option value="">(ninguno)</option>';
+  $('mCmpOut').innerHTML = '';
+}
+const opText = o => !o ? '' : o.t === 'A' ? `Asignar ${o.n} (${o.s}K)` : o.t === 'L' ? `Liberar ${o.n}` : 'Compactar';
+function pushOp(op) {
+  const M = S.mem;
+  M.ops = M.ops.slice(0, M.pos); M.ops.push(op); M.pos = M.ops.length;
+  renderMem();
+}
+$('mAlloc').onclick = () => {
+  const n = $('mName').value.trim(), s = parseInt($('mSize').value);
+  if (!n || n === 'SO') return $('mErr').textContent = 'Escribe un nombre de proceso válido.';
+  if (!(s >= 1)) return $('mErr').textContent = 'El tamaño debe ser un entero ≥ 1.';
+  if (mR.blocks.some(b => b.owner === n)) return $('mErr').textContent = `${n} ya está en memoria.`;
+  $('mErr').textContent = '';
+  pushOp({ t: 'A', n, s });
+  const m = /^(.*?)(\d+)$/.exec(n); if (m) $('mName').value = m[1] + (+m[2] + 1);
+};
+$('mFree').onclick = () => { const n = $('mFreeSel').value; if (!n) return $('mErr').textContent = 'No hay procesos en memoria.'; $('mErr').textContent = ''; pushOp({ t: 'L', n }); };
+$('mCompact').onclick = () => { $('mErr').textContent = ''; pushOp({ t: 'C' }); };
+$('mFirst').onclick = () => { S.mem.pos = 0; renderMem(); };
+$('mPrev').onclick = () => { S.mem.pos = Math.max(0, S.mem.pos - 1); renderMem(); };
+$('mNext').onclick = () => { S.mem.pos = Math.min(S.mem.ops.length, S.mem.pos + 1); renderMem(); };
+$('mAll').onclick = () => { S.mem.pos = S.mem.ops.length; renderMem(); };
+$('mPol').onchange = e => { S.mem.pol = e.target.value; descs(); renderMem(); };
+$('mApply').onclick = () => {
+  const t = parseInt($('mTotal').value), so = parseInt($('mSO').value);
+  if (!(t >= 1) || !(so >= 0) || so >= t) return $('mErr').textContent = 'La memoria total debe ser mayor que la del SO.';
+  $('mErr').textContent = '';
+  Object.assign(S.mem, { total: t, so, initial: memInit(t, so), ops: [], pos: 0, preset: '' });
+  renderMem();
+};
+function memPreset(which) {
+  if (which === 'taller') Object.assign(S.mem, { total: 170, so: 0, initial: TALLER.map(b => ({ ...b })), ops: TALLER_OPS.map(o => ({ ...o })), pos: 0, preset: 'Taller de la Sesión 05: memoria de 170K con cuatro particiones asignadas (Part.0 a Part.3); se ubica un programa P1 de 13K y luego otro (P2) de 5K.' });
+  else Object.assign(S.mem, { total: 80, so: 0, initial: memInit(80, 0), ops: FRAG_OPS.map(o => ({ ...o })), pos: 0, preset: 'Ejemplo de fragmentación de la Sesión 05: 80 KB libres; llegan P1 (10K), P2 (30K), P3 (20K), termina P2 y llega P4 (40K). Al final se añade una compactación.' });
+  renderMem();
+}
+$('mPre1').onclick = () => memPreset('taller');
+$('mPre2').onclick = () => memPreset('frag');
+$('mCmp').onclick = () => {
+  const M = S.mem;
+  if (!M.ops.length) return $('mCmpOut').innerHTML = '<p class="empty">Agrega operaciones para comparar.</p>';
+  const pols = Object.keys(POLS), runs = pols.map(p => memRun(M.initial, M.ops, p, M.total));
+  const items = pols.map((p, i) => { const s = memStats(runs[i].blocks, M.total, M.so); return { name: POLS[p], ...s, alloc: runs[i].alloc, rej: runs[i].rejected }; });
+  const opRows = M.ops.map((o, k) => `<tr><td>${k + 1}. ${esc(opText(o))}</td>${runs.map(r => { const l = r.log[k]; return `<td>${o.t !== 'A' ? (l.ok ? '✓' : '✗') : l.ok && l.chosen ? `base ${l.chosen.base}K` : '<span class="bad">no cabe</span>'}</td>`; }).join('')}</tr>`).join('');
+  $('mCmpOut').innerHTML = `<h3>Comparación de políticas</h3>
+    <div class="scroll" id="mCmpT"><table class="stack"><thead><tr><th>Política</th><th>Asignaciones</th><th>Rechazos</th><th>Libre</th><th>Hueco mayor</th><th>Nº huecos</th></tr></thead><tbody>
+    ${items.map(i => `<tr><td>${i.name}</td><td>${i.alloc}</td><td>${i.rej}</td><td>${i.free}K</td><td>${i.largest}K</td><td>${i.holes}</td></tr>`).join('')}</tbody></table></div>
+    <h3>Dónde se ubicó cada operación</h3><div class="scroll"><table class="stack"><thead><tr><th>Operación</th>${pols.map(p => `<th>${POLS[p]}</th>`).join('')}</tr></thead><tbody>${opRows}</tbody></table></div>
+`;
+};
+
+// ---------- 4. Integrada ----------
+const inStep = Stepper($('inStep'), true);
+let inR = null;
+function syncInteg() {
+  const I = S.integ;
+  $('inAlg').value = I.alg; $('inQ').value = I.q; $('inPol').value = I.pol; $('inTotal').value = I.total; $('inSO').value = I.so;
+  $('inQ').disabled = I.alg !== 'RR';
+}
+function runInteg(keep) {
+  const I = S.integ, e = procErrors() || (!(I.total > I.so) ? 'La memoria total debe ser mayor que la del SO.' : '');
+  if (e || !S.procs.length) { inStep.set(null); $('inRes').innerHTML = `<p class="empty">${esc(e || 'No hay procesos.')}</p>`; return; }
+  inR = simulate(S.procs, { alg: I.alg, q: I.q, mem: { total: I.total, so: I.so, pol: I.pol } });
+  inR.mem = { total: I.total, so: I.so };
+  inStep.set(inR, keep);
+  $('inRes').innerHTML = resTable(inR, true);
+}
+$('inAlg').onchange = e => { S.integ.alg = e.target.value; $('inQ').disabled = S.integ.alg !== 'RR'; descs(); runInteg(); };
+$('inQ').oninput = e => { const v = parseInt(e.target.value); if (v >= 1) { S.integ.q = v; runInteg(); } };
+$('inPol').onchange = e => { S.integ.pol = e.target.value; descs(); runInteg(); };
+$('inTotal').oninput = e => { const v = parseInt(e.target.value); if (v >= 1) { S.integ.total = v; runInteg(); } };
+$('inSO').oninput = e => { const v = parseInt(e.target.value); if (v >= 0) { S.integ.so = v; runInteg(); } };
+// ---------- 6. Validación ----------
+function vTable(rows) {
+  return `<div class="scroll"><table class="stack"><thead><tr><th>Dato</th><th>Esperado (manual)</th><th>Simulador</th><th>¿Coincide?</th></tr></thead><tbody>` +
+    rows.map(([d, e, s]) => `<tr><td>${d}</td><td>${e}</td><td>${s}</td><td>${String(e) === String(s) ? '<span class="ok">✓ Sí</span>' : '<span class="bad">✗ No</span>'}</td></tr>`).join('') + '</tbody></table></div>';
+}
+function renderVal() {
+  const out = [];
+  let ok = 0, all = 0;
+  const count = rows => { rows.forEach(([, e, s]) => { all++; if (String(e) === String(s)) ok++; }); return rows; };
+  // 1. Planificación
+  const EXP = { FCFS: [8.75, 15.25, 8.75], SJF: [7.75, 14.25, 7.75], SRTF: [6.5, 13, 4.25], RR: [11.75, 18.25, 4.5] };
+  const r1 = [];
+  for (const a of Object.keys(EXP)) {
+    const r = simulate(EX_VAL, { alg: a, q: 4, mem: null }), n = a === 'RR' ? 'RR (q=4)' : a;
+    r1.push([`${n}: espera promedio`, fmt(EXP[a][0]), fmt(r.avg.te)], [`${n}: retorno promedio`, fmt(EXP[a][1]), fmt(r.avg.tr)], [`${n}: respuesta promedio`, fmt(EXP[a][2]), fmt(r.avg.tresp)]);
+  }
+  out.push(`<div class="vcase"><h3>Planificación (Ejemplo 2)</h3>
+    <p class="mut small">P1 (llegada 0, ráfaga 8), P2 (1, 4), P3 (2, 9), P4 (3, 5); quantum 4.</p>
+    ${vTable(count(r1))}
+    <details><summary>Desarrollo manual</summary><div class="small">
+    <p><b>FCFS:</b> P1 0–8, P2 8–12, P3 12–21, P4 21–26. Esperas: 0, 7, 10, 18 → 35/4 = 8.75.</p>
+    <p><b>SJF:</b> P1 0–8; en t=8 la menor ráfaga es P2 (4), luego P4 (5) y P3 (9): P2 8–12, P4 12–17, P3 17–26. Esperas: 0, 7, 9, 15 → 31/4 = 7.75.</p>
+    <p><b>SRTF:</b> P1 0–1, P2 1–5, P4 5–10, P1 10–17, P3 17–26. Esperas: P1 9, P2 0, P3 15, P4 2 → 26/4 = 6.5. Respuestas: 0, 0, 15, 2 → 4.25.</p>
+    <p><b>RR (q=4):</b> P1 0–4, P2 4–8, P3 8–12, P4 12–16, P1 16–20, P3 20–24, P4 24–25, P3 25–26. Esperas: 12, 3, 15, 17 → 11.75. Respuestas: 0, 3, 6, 9 → 4.5.</p>
+</div></details>
+    <div class="row"><button data-load="plan">Ver en Planificación</button></div></div>`);
+  // 2. Taller 170K
+  const EXT = { FF: [40, 86], BF: [86, 112], WF: [147, 40], NF: [40, 86] }, r2 = [];
+  for (const p of Object.keys(EXT)) {
+    const r = memRun(TALLER, TALLER_OPS, p, 170);
+    const base = n => { const b = r.blocks.find(x => x.owner === n); return b ? b.base + 'K' : 'no cabe'; };
+    r2.push([`${POLS[p]}: base de P1 (13K)`, EXT[p][0] + 'K', base('P1')], [`${POLS[p]}: base de P2 (5K)`, EXT[p][1] + 'K', base('P2')]);
+  }
+  out.push(`<div class="vcase"><h3>Taller de 170K (Sesión 05)</h3>
+    <p class="mut small">Particiones asignadas: base 0 (40K), 56 (30K), 100 (12K), 117 (30K). Huecos: 40 (16K), 86 (14K), 112 (5K), 147 (23K). Se ubica P1 de 13K y luego P2 de 5K.</p>
+    ${vTable(count(r2))}
+    <details><summary>Desarrollo manual</summary><div class="small">
+    <p><b>First Fit:</b> P1 → primer hueco ≥13K: 40 (16K), queda 53 (3K). P2 → 53 (3K) no alcanza; 86 (14K).</p>
+    <p><b>Best Fit:</b> P1 → menor hueco ≥13K: 86 (14K), queda 99 (1K). P2 → menor ≥5K: 112 (5K), ajuste exacto.</p>
+    <p><b>Worst Fit:</b> P1 → mayor hueco: 147 (23K), queda 160 (10K). P2 → mayor: 40 (16K).</p>
+    <p><b>Next Fit:</b> P1 → desde 0, primer hueco ≥13K: 40. P2 → desde 53: 53 (3K) no alcanza; 86 (14K).</p></div></details>
+    <div class="row"><button data-load="taller">Ver en Memoria</button></div></div>`);
+  // 3. Fragmentación 80K
+  const a = memRun(memInit(80, 0), FRAG_OPS, 'FF', 80, 5), sa = memStats(a.blocks, 80, 0);
+  const b = memRun(memInit(80, 0), FRAG_OPS, 'FF', 80), p4 = b.blocks.find(x => x.owner === 'P4');
+  const r3 = [['¿Se puede asignar P4 (40K) antes de compactar?', 'No', a.log[4].ok ? 'Sí' : 'No'], ['Memoria libre total', '50K', sa.free + 'K'], ['Hueco libre más grande', '30K', sa.largest + 'K'],
+    ['Base de P4 tras compactar', '30K', p4 ? p4.base + 'K' : 'no cabe']];
+  out.push(`<div class="vcase"><h3>Fragmentación externa con 80K (Sesión 05)</h3>
+    <p class="mut small">Llegan P1 (10K), P2 (30K), P3 (20K); termina P2; llega P4 (40K). Después se compacta y se vuelve a intentar P4.</p>
+    ${vTable(count(r3))}
+    <details><summary>Desarrollo manual</summary><div class="small"><p>P1 0–10, P2 10–40, P3 40–60, libre 60–80. Al terminar P2 quedan dos huecos: 10–40 (30K) y 60–80 (20K). Hay 50K libres, pero ningún hueco de 40K: fragmentación externa. Al compactar, P3 pasa a 10–30 y queda un hueco de 50K desde 30K, donde entra P4.</p></div></details>
+    <div class="row"><button data-load="frag">Ver en Memoria</button></div></div>`);
+  $('vOut').innerHTML = `<div class="kpis"><div class="kpi"><b>${ok} / ${all}</b><span>resultados iguales al cálculo manual</span><div class="meter"><i style="width:${ok / all * 100}%"></i></div></div></div>` + out.join('');
+}
+$('vOut').addEventListener('click', e => {
+  const w = e.target.closest('[data-load]')?.dataset.load; if (!w) return;
+  if (w === 'plan') { S.plan.q = 4; $('plQ').value = 4; loadProcs(EX_VAL); location.hash = 'planificacion'; }
+  if (w === 'taller' || w === 'frag') { memPreset(w); location.hash = 'memoria'; }
+});
+
+// ---------- Pestañas ----------
+const TABS = ['procesos', 'planificacion', 'memoria', 'integrada', 'validacion'];
+function show() {
+  const h = location.hash.slice(1), cur = TABS.includes(h) ? h : 'procesos';
+  for (const t of TABS) $('t-' + t).classList.toggle('on', t === cur);
+  if (cur === 'validacion') renderVal();
+  document.querySelectorAll('#tabs a').forEach(a => a.getAttribute('href') === '#' + cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+addEventListener('hashchange', show);
+
+// ---------- Inicio ----------
+function start(saved) {
+  if (saved && saved.procs) S = saved;
+  $('plAlg').value = S.plan.alg; $('plQ').value = S.plan.q; $('plQ').disabled = S.plan.alg !== 'RR';
+  syncInteg(); renderProcs(); renderMem(); descs(); show();
+}
+window.claude?.hot?.snapshot?.(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
